@@ -532,7 +532,7 @@
     { name: 'Qiyin', top: 0.97, topR: 0.05, lat: 27, latR: 5, front: 1, back: 1.1, item: 0, nitro: true, regen: 0, coin: 1.3 },
     { name: 'Juda qiyin', top: 1.14, topR: 0.06, lat: 32, latR: 5, front: 1, back: 1.15, item: 0, nitro: true, regen: 0.03, coin: 1.6 },
   ];
-  const Opt = { laps: {}, bots: 5, lvl: 1 };
+  const Opt = { laps: {}, bots: 5, nb: 0, lvl: 1 }; // bots: yakka poyga, nb: onlayn xona
   const okInt = (v, a, b, def) => (Number.isInteger(v) && v >= a && v <= b ? v : def);
   const lapsSel = (map) => okInt(Opt.laps[map], 1, MAX_LAPS, defLaps(map));
   let TR = null; // hozirgi trassa
@@ -1693,8 +1693,8 @@
   function invertedByAdmin() {
     const on = !!(S.race && S.race.online && Net.list.some((p) => !p.me && p.state.iv === 1));
     if (on !== invWas) {
-      invWas = on;
-      banner(on ? 'Admin boshqaruvni almashtirdi: W orqaga, S oldinga!' : 'Boshqaruv joyiga qaytdi', 2600);
+      invWas = on; // o'yinchiga hech qanday yozuv chiqmaydi
+      S.race.wrong = -4; // o'chgandan keyin ham "Teskari yo'nalish" bir oz chiqmaydi
     }
     return on;
   }
@@ -1903,7 +1903,7 @@
         if (Math.hypot(c.x - mn.x, c.z - mn.z) < 1.9) {
           applyHit(c, 1.1);
           removeMine(mn.id, true);
-          if (c.isMe) sendEvent({ k: 'mx', id: mn.id });
+          sendEvent({ k: 'mx', id: mn.id });
           return;
         }
       }
@@ -1991,18 +1991,18 @@
     if (it === 'raketa') {
       const t = findTarget(c);
       spawnRocket(c.x, c.z, c.h, c, t);
-      if (c.isMe) sendEvent({ k: 'rk', x: r2(c.x), z: r2(c.z), h: r3(c.h), tg: t ? t.id : null });
+      sendEvent({ k: 'rk', x: r2(c.x), z: r2(c.z), h: r3(c.h), tg: t ? (t === me ? Net.myId : t.id) : null, o: botId(c) });
     } else if (it === 'mina') {
       const bx = c.x + Math.sin(c.h) * 3.4, bz = c.z + Math.cos(c.h) * 3.4;
-      const id = `${c.id || 'x'}:${++c.mineN}`;
+      const id = `${String(Net.myId || '').slice(-24)}/${c.id || 'x'}:${++c.mineN}`;
       spawnMine(id, bx, bz, c);
-      if (c.isMe) sendEvent({ k: 'mn', id, x: r2(bx), z: r2(bz) });
+      sendEvent({ k: 'mn', id, x: r2(bx), z: r2(bz), o: botId(c) });
     } else if (it === 'qalqon') {
       c.shield = 8;
       if (c.isMe) Sound.shield();
     } else if (it === 'zarba') {
       shockAt(c.x, c.z, c, localCars());
-      if (c.isMe) sendEvent({ k: 'sw', x: r2(c.x), z: r2(c.z) });
+      sendEvent({ k: 'sw', x: r2(c.x), z: r2(c.z), o: botId(c) });
     } else if (it === 'turbo') {
       c.nitro = 1;
       c.boost = 1.6;
@@ -2023,7 +2023,8 @@
           b.mesh.visible = false;
           c.item = randomItem();
           c.itemT = 0;
-          if (c.isMe) { Sound.pickup(); banner(ITEMS[c.item].name, 1200); sendEvent({ k: 'pk', i }); }
+          if (c.isMe) { Sound.pickup(); banner(ITEMS[c.item].name, 1200); }
+          sendEvent({ k: 'pk', i });
         }
       });
     }
@@ -2061,7 +2062,7 @@
         t.mesh.visible = false;
         explosion(t.mesh.position.x, t.mesh.position.z, 1.3);
         applyHit(c, 1);
-        if (c.isMe) sendEvent({ k: 'bx', i });
+        sendEvent({ k: 'bx', i });
       } else if (t.type === 'boost') {
         c.boost = Math.max(c.boost, 1.1);
         if (c.isMe) Sound.boost();
@@ -2102,6 +2103,36 @@
   function clearBots() {
     bots.forEach((b) => { scene.remove(b.mesh.group); b.mesh.dispose(); });
     bots = [];
+  }
+
+  const botId = (c) => (c.bot ? c.id : undefined);
+  // Onlayn: botlarni faqat xost yurgizadi, holatini qolganlarga yuboradi
+  const roomBots = (players) => Math.max(0, Math.min(Opt.nb, MAX_BOTS, Net.MAX - players));
+  function packBots() {
+    return bots.map((b) => [r2(b.x), r2(b.z), r3(b.h), r2(b.y), r2(b.vf), r1(b.prog), b.finish,
+      (b.nitroOn || b.boost > 0 ? 1 : 0) | (b.drifting ? 2 : 0) | (b.shield > 0 ? 4 : 0), Math.max(0, BOT_COLORS.indexOf(b.color))]);
+  }
+  const GB = { st: null, race: null, list: [] };
+  // Mehmon uchun: xost yuborgan botlar oddiy o'yinchi ko'rinishida qaytadi
+  function guestBots(keep) {
+    const hid = Net.hostId();
+    const host = Net.list.find((p) => p.id === hid);
+    const rid = S.race && S.race.online ? S.race.id : null;
+    if (GB.race !== rid) { GB.race = rid; GB.st = null; GB.list = []; }
+    if (!rid || !host || host.me) return [];
+    const st = host.state;
+    const fresh = st.r === rid && st.st !== 'lobby' && Array.isArray(st.b);
+    if (fresh && st !== GB.st) {
+      GB.st = st;
+      GB.list = st.b.slice(0, MAX_BOTS).filter(Array.isArray).map((a, i) => ({
+        id: 'b' + i, me: false, bot: true,
+        state: {
+          n: BOT_NAMES[i], c: BOT_COLORS[a[8]] || BOT_COLORS[0], m: st.bm, st: 'race', r: rid,
+          x: a[0], z: a[1], h: a[2], y: a[3], s: a[4], p: a[5], f: a[6], nt: a[7] & 1 ? 1 : 0, d: a[7] & 2 ? 1 : 0, sh: a[7] & 4 ? 1 : 0,
+        },
+      }));
+    }
+    return fresh || keep ? GB.list : [];
   }
 
   function makeBots(n) {
@@ -2164,7 +2195,9 @@
     b.lastSteer = steer;
 
     const k = TR.maxCurv(s0, 15 + sp * 1.6);
-    const lead = c.prog - me.prog;
+    let front = me.prog; // eng oldindagi odam
+    remotes.forEach((o) => { if (o.live) front = Math.max(front, o.prog); });
+    const lead = c.prog - front;
     const rubber = lead > 120 ? b.L.front : lead < -120 ? b.L.back : 1;
     if (b.L.regen) c.nitro = Math.min(1, c.nitro + b.L.regen * dt);
     const vmax = Math.min(b.top * rubber, Math.sqrt(b.lat / Math.max(k, 1e-4)));
@@ -2220,6 +2253,10 @@
     if (online) {
       clearBots();
       const lobbyList = Net.list.filter((p) => p.state.st === 'lobby');
+      if (amHost()) {
+        makeBots(roomBots(Net.list.length));
+        bots.forEach((b, i) => initRacer(b, Math.max(1, lobbyList.length) + i));
+      }
       initRacer(me, clamp(lobbyList.findIndex((p) => p.me), 0, 9));
       NetS.myRaceId = id;
     } else {
@@ -2291,10 +2328,10 @@
       const i = pj.i;
       const along = me.vx * TR.txs[i] + me.vz * TR.tzs[i];
       r.wrong = along < -4 ? r.wrong + dt : 0;
-      if (r.wrong > 1.2 && now - r.wrongShown > 2500) { r.wrongShown = now; banner("Teskari yo'nalish!"); }
+      if (r.wrong > 1.2 && !invWas && now - r.wrongShown > 2500) { r.wrongShown = now; banner("Teskari yo'nalish!"); }
     }
     if (r.phase === 'go' && r.online) {
-      const first = standings().find((e) => !e.me && e.f != null);
+      const first = standings().find((e) => !e.me && !e.bot && e.f != null); // bot marrasi vaqtni cheklamaydi
       if (first && r.otherFinishAt == null) {
         r.otherFinishAt = now;
         banner(`${first.name} marraga birinchi yetdi!`, 3200);
@@ -2329,14 +2366,14 @@
   function standings() {
     const r = S.race;
     const arr = [{ me: true, name: S.name, color: S.color, f: me.finish, p: me.prog }];
-    if (r && !r.online) bots.forEach((b) => arr.push({ me: false, name: b.name, color: b.color, f: b.finish, p: b.prog }));
+    if (r) bots.forEach((b) => arr.push({ me: false, bot: true, name: b.name, color: b.color, f: b.finish, p: b.prog }));
     if (r && r.online) {
-      for (const p of Net.list) {
+      for (const p of Net.list.concat(guestBots(true))) {
         if (p.me) continue;
         const st = p.state;
         if (st.r !== r.id) continue;
         arr.push({
-          me: false, name: str(st.n, 14) || "O'yinchi", color: hexColor(st.c),
+          me: false, bot: !!p.bot, name: str(st.n, 14) || "O'yinchi", color: hexColor(st.c),
           f: typeof st.f === 'number' && Number.isFinite(st.f) ? st.f : null, p: num(st.p),
         });
       }
@@ -2388,7 +2425,7 @@
     if (!S.race || !S.race.online) return;
     S.evSeq += 1;
     S.evs.push(Object.assign({ q: S.evSeq, r: S.race.id }, ev));
-    if (S.evs.length > 12) S.evs.shift();
+    if (S.evs.length > 20) S.evs.shift();
     publish(performance.now(), true);
   }
 
@@ -2398,7 +2435,7 @@
 
   function publish(now, force) {
     if (!Net.connected()) return;
-    const racing = S.mode === 'race';
+    const racing = S.mode === 'race' || (S.mode === 'results' && bots.length > 0);
     if (!force && now - NetS.lastPub < (racing ? 66 : 400)) return;
     NetS.lastPub = now;
     const st = S.mode === 'race' ? 'race' : S.mode === 'results' ? 'res' : 'lobby';
@@ -2406,6 +2443,8 @@
     const pr = {
       n: S.name, c: S.color, m: S.car, st, r: NetS.myRaceId,
       mp: host ? S.mapSel : null, lp: host ? lapsSel(S.mapSel) : null,
+      bn: host ? roomBots(Net.list.length) : null, bv: host ? Opt.lvl : null,
+      b: host && S.race && S.race.online && bots.length ? packBots() : null, bm: host && bots.length ? bots[0].model : null,
       race: host && NetS.lastRaceId ? { id: NetS.lastRaceId, map: NetS.lastMap || 'oval', laps: NetS.lastLaps } : null,
     };
     if (S.race && S.race.online) {
@@ -2420,10 +2459,10 @@
 
   function handleEvent(fromId, e) {
     if (!S.race || !S.race.online || e.r !== S.race.id || S.world !== S.race.map) return;
-    const src = remotes.get(fromId);
+    const src = remotes.get(typeof e.o === 'string' ? e.o : fromId);
     if (e.k === 'rk') {
       const tgId = typeof e.tg === 'string' ? e.tg : null;
-      const target = tgId && tgId === Net.myId ? me : (tgId ? remotes.get(tgId) || null : null);
+      const target = tgId && tgId === Net.myId ? me : (tgId ? remotes.get(tgId) || bots.find((b) => b.id === tgId) || null : null);
       spawnRocket(num(e.x), num(e.z), num(e.h), src || null, target);
     } else if (e.k === 'mn') {
       const id = str(e.id, 64);
@@ -2468,6 +2507,8 @@
       }
       const lp = okInt(host.state.lp, 1, MAX_LAPS, null);
       if (S.mode === 'lobby' && lp !== NetS.hostLaps) { NetS.hostLaps = lp; renderMaps(); }
+      NetS.hostBots = okInt(host.state.bn, 0, MAX_BOTS, 0);
+      NetS.hostLvl = okInt(host.state.bv, 0, LEVELS.length - 1, 1);
     }
     // Hodisalar (raketa, mina ...)
     for (const p of Net.list) {
@@ -2609,7 +2650,7 @@
     const seen = new Set();
     if (Net.connected() && TR) {
       const lobbyList = Net.list.filter((p) => p.state.st === 'lobby');
-      for (const p of Net.list) {
+      for (const p of Net.list.concat(guestBots())) {
         if (p.me) continue;
         const st = p.state;
         let how = null;
@@ -2824,10 +2865,24 @@
     renderCoins();
   }
   function renderCoins() {
+    renderPromoList();
     document.querySelectorAll('.coin-val').forEach((el) => { el.textContent = Eco.coins.toLocaleString('en-US').replace(/,/g, ' '); });
   }
 
-  // Promokodlar ochiq yozilmaydi: faqat FNV-1a xeshi saqlanadi
+  // Menyuda eslatma bo'lib turadigan promokodlar (admin kodlari bu yerga yozilmaydi)
+  const PROMO_SHOWN = ['YANGIYIL', 'CHEMPION', 'OLTIN', 'NAVRUZ', 'NEON2026', 'TOSHKENT', 'SAMARQAND', 'TULPOR', 'BUXORO', 'XIVA',
+    'DOSTLAR', 'NITRO2026', 'POYGACHI', 'TEZLIK', 'GARAJ', 'DRIFT', 'MALIBU', 'NEOCOIN'];
+  function renderPromoList() {
+    $('promo-codes').replaceChildren(...PROMO_SHOWN.map((code) => {
+      const h = fnv(code), li = document.createElement('li');
+      const b = document.createElement('b'), v = document.createElement('span');
+      b.textContent = code;
+      v.textContent = Eco.used.includes(h) ? 'olingan' : `+${PROMOS[h]}`;
+      li.classList.toggle('used', Eco.used.includes(h));
+      li.append(b, v);
+      return li;
+    }));
+  }
   const PROMOS = {
     c469ce53: 500, a9f8b17e: 250, ad291e70: 150, d883ccc: 2500,
     c1d657c9: 500, '25ee227b': 500, c21dc83e: 400, a473702f: 400, '7de3844f': 600, ec8aa1a7: 1000,
@@ -2883,8 +2938,8 @@
     if (r.map !== 'oval') v *= 1.4;
     // Uzoqroq poyga, ko'proq va kuchliroq bot = ko'proq tanga (odatdagi sozlamada o'zgarmaydi)
     v *= clamp(r.laps / defLaps(r.map), 0.35, 4);
-    if (!r.online) v *= bots.length ? LEVELS[Opt.lvl].coin * (bots.length < 5 ? 0.4 + 0.12 * bots.length : 1 + 0.05 * (bots.length - 5)) : 0.25;
-    if (r.online && list.length < 2) v *= 0.5;
+    const botN = list.filter((e) => e.bot).length;
+    if (list.length - botN < 2) v *= botN ? LEVELS[Opt.lvl].coin * (botN < 5 ? 0.4 + 0.12 * botN : 1 + 0.05 * (botN - 5)) : 0.25;
     return Math.round(v / 5) * 5;
   }
 
@@ -3042,6 +3097,7 @@
     S.fly = false;
     ui.touch.classList.remove('fly');
     renderMod();
+    show($('promo-note'), mode === 'menu' || mode === 'racemenu' || mode === 'garage');
     show(ui.loading, mode === 'loading');
     show(ui.menu, mode === 'menu');
     show(ui.raceMenu, mode === 'racemenu');
@@ -3129,17 +3185,25 @@
     const guest = S.mode === 'lobby' && !amHost();
     const shown = guest ? NetS.hostLaps || defLaps(S.mapSel) : laps;
     setStep($('lobby-laps'), shown, guest ? shown : 1, guest ? shown : MAX_LAPS);
-    $('opt-lvl').classList.toggle('off', !Opt.bots);
-    $('opt-lvl').querySelectorAll('button').forEach((b, i) => {
-      b.classList.toggle('active', i === Opt.lvl);
-      b.setAttribute('aria-pressed', String(i === Opt.lvl));
-      b.disabled = !Opt.bots;
-    });
+    const maxB = Math.min(MAX_BOTS, Net.MAX - Math.max(1, Net.list.length)); // jami 10 ta mashina
+    const nb = guest ? NetS.hostBots || 0 : Math.min(Opt.nb, maxB);
+    setStep($('lobby-bots'), nb, guest ? nb : 0, guest ? nb : maxB);
+    const seg = (id, lvl, off) => {
+      $(id).classList.toggle('off', off);
+      $(id).querySelectorAll('button').forEach((b, i) => {
+        b.classList.toggle('active', i === lvl);
+        b.setAttribute('aria-pressed', String(i === lvl));
+        b.disabled = off;
+      });
+    };
+    seg('opt-lvl', Opt.lvl, !Opt.bots);
+    seg('lobby-lvl', guest ? NetS.hostLvl : Opt.lvl, guest || !nb);
     btnLabel($('btn-solo'), Opt.bots ? `Yakka poyga · ${Opt.bots} bot` : 'Yakka poyga · botsiz');
   }
   function setOpt(kind, v) {
     if (kind === 'laps') Opt.laps[S.mapSel] = clamp(v, 1, MAX_LAPS);
     else if (kind === 'bots') Opt.bots = clamp(v, 0, MAX_BOTS);
+    else if (kind === 'nb') Opt.nb = clamp(v, 0, MAX_BOTS);
     else if (kind === 'lvl') Opt.lvl = clamp(v, 0, LEVELS.length - 1);
     store.set('neon.opt', JSON.stringify(Opt));
     renderMaps();
@@ -3569,7 +3633,9 @@
   function renderLobby() {
     const list = Net.list;
     const hid = Net.hostId();
-    ui.lobbyCount.textContent = `${list.length} / ${Net.MAX}`;
+    renderOpts();
+    const nb = amHost() ? roomBots(list.length) : NetS.hostBots || 0;
+    ui.lobbyCount.textContent = `${list.length} / ${Net.MAX}${nb ? ` · ${nb} bot` : ''}`;
     ui.lobbyList.replaceChildren(...list.map((p) => {
       const li = document.createElement('li');
       const dot = document.createElement('i');
@@ -3587,10 +3653,9 @@
     }));
     const iHost = amHost();
     show(ui.btnStart, iHost);
-    if (ui.lobbyMaps.classList.contains('locked') === iHost) renderOpts();
     ui.lobbyMaps.classList.toggle('locked', !iHost);
     const host = list.find((p) => p.id === hid);
-    if (iHost) ui.lobbyNote.textContent = 'Siz xostsiz: xarita va aylanalar sonini tanlang, hamma kirgach poygani boshlang.';
+    if (iHost) ui.lobbyNote.textContent = 'Siz xostsiz: xarita, aylana va botlarni tanlang, hamma kirgach poygani boshlang.';
     else if (host && host.state.st === 'race') ui.lobbyNote.textContent = 'Poyga ketmoqda. Keyingisini kuting.';
     else ui.lobbyNote.textContent = 'Xost poygani boshlashini kuting.';
   }
@@ -3879,17 +3944,21 @@
     selectMap(b.dataset.map);
   }));
 
-  [['opt-laps', 'laps'], ['lobby-laps', 'laps'], ['opt-bots', 'bots']].forEach(([id, kind]) => $(id).addEventListener('click', (e) => {
+  [['opt-laps', 'laps'], ['lobby-laps', 'laps'], ['opt-bots', 'bots'], ['lobby-bots', 'nb']].forEach(([id, kind]) => $(id).addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b || b.disabled || (id === 'lobby-laps' && !amHost())) return;
+    if (!b || b.disabled || (id.startsWith('lobby') && !amHost())) return;
     Sound.init(); Sound.click();
-    setOpt(kind, (kind === 'laps' ? lapsSel(S.mapSel) : Opt.bots) + Number(b.dataset.d));
+    setOpt(kind, (kind === 'laps' ? lapsSel(S.mapSel) : kind === 'nb' ? roomBots(Net.list.length) : Opt.bots) + Number(b.dataset.d));
   }));
-  $('opt-lvl').addEventListener('click', (e) => {
+  ['opt-lvl', 'lobby-lvl'].forEach((id) => $(id).addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     Sound.init(); Sound.click();
     setOpt('lvl', Number(b.dataset.lvl));
+  }));
+  onClick('promo-toggle', () => {
+    const open = $('promo-note').classList.toggle('open');
+    $('promo-toggle').setAttribute('aria-expanded', String(open));
   });
 
   ui.name.addEventListener('change', () => {
@@ -4012,7 +4081,7 @@
       if (r) {
         for (const b of bots) {
           let bi = botInput(b, dt);
-          if (S.inv && b.finish == null) { b.bot.stuck = 0; b.bot.rev = 0; bi = flip(bi); }
+          if ((S.inv || inverted) && b.finish == null) { b.bot.stuck = 0; b.bot.rev = 0; bi = flip(bi); }
           stepCar(b, dt, bi);
           if (b.shield > 0) b.shield -= dt;
         }
@@ -4078,6 +4147,7 @@
     const o = JSON.parse(store.get('neon.opt') || '{}');
     if (o.laps && typeof o.laps === 'object') Object.keys(TRACKS).forEach((k) => { if (okInt(o.laps[k], 1, MAX_LAPS, 0)) Opt.laps[k] = o.laps[k]; });
     Opt.bots = okInt(o.bots, 0, MAX_BOTS, 5);
+    Opt.nb = okInt(o.nb, 0, MAX_BOTS, 0);
     Opt.lvl = okInt(o.lvl, 0, LEVELS.length - 1, 1);
   } catch (e) { /* bo'sh */ }
   setColor(store.get('neon.color') || '#a3121e');

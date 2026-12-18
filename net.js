@@ -9,7 +9,7 @@ window.NeonNet = (() => {
   'use strict';
 
   const MAX = 10;
-  const PREFIX = 'neontrassa-v4-';
+  const PREFIX = 'neontrassa-v5-';
   const N = { kind: null, status: 'wait', myId: null, isHost: false, onLost: null, onWait: null, MAX };
 
   let room = null;     // claude room namespace
@@ -192,8 +192,8 @@ window.NeonNet = (() => {
     });
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const topicH = (code) => `neontrassa4/${code}/h`; // xostdan mijozlarga
-  const topicC = (code) => `neontrassa4/${code}/c`; // mijozlardan xostga
+  const topicH = (code) => `neontrassa5/${code}/h`; // xostdan mijozlarga
+  const topicC = (code) => `neontrassa5/${code}/c`; // mijozlardan xostga
   const anyUp = () => relays.some((r) => r.up);
   const csend = (conn, msg) => { try { if (conn && conn.open) conn.send(msg); } catch (e) { /* bo'sh */ } };
   const FRESH = 3;   // soniya: shu vaqt jim bo'lsa boshqa yo'lga o'tiladi

@@ -21,6 +21,12 @@
   <button id="btn-sound" class="sound-btn" title="Ovoz (M)">Ovoz: yoqiq</button>
   <button id="btn-gfx" class="sound-btn gfx-btn" title="Kuchsiz kompyuterda 'past' qiling">Grafika: yuqori</button>
 
+  <!-- Promokodlar eslatmasi (menyularda) -->
+  <aside id="promo-note" class="promo-note hidden">
+    <button id="promo-toggle" type="button" aria-expanded="false">Promokodlar</button>
+    <ul id="promo-codes"></ul>
+  </aside>
+
   <!-- Yuklanish -->
   <div id="loading" class="screen">
     <div class="loader"></div>
@@ -200,7 +206,7 @@
           <div id="opt-laps" class="stepper"><button type="button" data-d="-1" aria-label="Aylanani kamaytirish">−</button><b>3</b><button type="button" data-d="1" aria-label="Aylanani ko'paytirish">+</button></div>
         </div>
         <div class="opt">
-          <span>Botlar (yakka)</span>
+          <span>Botlar</span>
           <div id="opt-bots" class="stepper"><button type="button" data-d="-1" aria-label="Botni kamaytirish">−</button><b>5</b><button type="button" data-d="1" aria-label="Botni ko'paytirish">+</button></div>
         </div>
         <div class="opt wide">
@@ -258,9 +264,21 @@
         <button class="map-card" data-map="mount"><b>Tog' yo'li</b><span class="len">5.6 km</span></button>
         <button class="map-card" data-map="desert"><b>Qizilqum</b><span class="len">9.7 km</span></button>
       </div>
-      <div class="opt row">
+      <div class="opts">
+      <div class="opt">
         <span>Aylanalar</span>
         <div id="lobby-laps" class="stepper"><button type="button" data-d="-1" aria-label="Aylanani kamaytirish">−</button><b>3</b><button type="button" data-d="1" aria-label="Aylanani ko'paytirish">+</button></div>
+      </div>
+      <div class="opt">
+        <span>Botlar</span>
+        <div id="lobby-bots" class="stepper"><button type="button" data-d="-1" aria-label="Botni kamaytirish">−</button><b>0</b><button type="button" data-d="1" aria-label="Botni ko'paytirish">+</button></div>
+      </div>
+      <div class="opt wide">
+        <span>Botlar qiyinligi</span>
+        <div id="lobby-lvl" class="seg">
+          <button type="button" data-lvl="0">Oson</button><button type="button" data-lvl="1">O'rta</button><button type="button" data-lvl="2">Qiyin</button><button type="button" data-lvl="3">Juda qiyin</button>
+        </div>
+      </div>
       </div>
 
       <div class="lobby-head"><span>O'yinchilar</span><b id="lobby-count">1 / 10</b></div>
