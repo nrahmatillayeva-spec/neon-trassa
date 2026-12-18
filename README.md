@@ -1,2 +1,3 @@
-# neon-trassa
-3D racing game in the browser
+# Neon Trassa
+
+https://nrahmatillayeva-spec.github.io/neon-trassa/
