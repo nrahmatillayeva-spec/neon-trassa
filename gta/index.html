@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>GTA: Toshkent — Neon Trassa</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1117;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#v{display:block;width:100vw;height:100vh}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#1d2a3a,#0b0f15);z-index:20;text-align:center;padding:20px}
+#load h1{margin:0 0 6px;font-size:34px;letter-spacing:1px}#load p{opacity:.75;margin:4px 0 18px}
+#bar{width:min(320px,80vw);height:8px;border-radius:5px;background:#ffffff22;overflow:hidden}#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb21e,#ff6a1e)}
+#start{display:none;margin-top:18px;padding:12px 30px;border:0;border-radius:10px;background:#ff8c1e;color:#fff;font-size:18px;font-weight:700}
+.chip{position:fixed;background:#0009;border-radius:8px;padding:6px 11px;font-size:14px;backdrop-filter:blur(4px)}
+#top{position:fixed;z-index:5;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap}#top .chip{position:static}
+#top a,#top button{color:#fff;text-decoration:none;border:0;font:inherit;cursor:pointer}
+#map{position:fixed;left:10px;bottom:10px;width:190px;height:150px;border-radius:8px;border:2px solid #fff3;background:#1b222b}
+#street{position:fixed;left:10px;bottom:166px;font-weight:600;text-shadow:0 1px 3px #000}
+#spd{position:fixed;right:16px;bottom:12px;text-align:right;text-shadow:0 2px 6px #000}#spd b{font-size:44px}#spd small{display:block;opacity:.8}
+#tch{display:none}
+.tb{position:fixed;width:74px;height:74px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff55;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700}
+.tb.on{background:#ffffff66}
+#tl{left:14px;bottom:20px}#tr{left:104px;bottom:20px}#tg{right:14px;bottom:110px;background:#2fbf5a55}#tbk{right:100px;bottom:40px;background:#e0404055}
+body.touch #tch{display:block}body.touch #map{bottom:auto;top:52px;width:150px;height:118px;left:auto;right:10px}body.touch #street{bottom:auto;top:176px;right:10px;left:auto}body.touch #spd{right:auto;left:50%;transform:translateX(-50%);text-align:center;bottom:8px}body.touch #spd b{font-size:30px}
+#credit{position:fixed;right:8px;top:8px;font-size:10px;opacity:.55}body.touch #credit{top:auto;bottom:2px;right:6px}
+</style>
+</head>
+<body>
+<canvas id="v"></canvas>
+<div id="load"><h1>GTA: Toshkent</h1><p>Haqiqiy ko'chalar va binolar · Compass · Korzinka</p><div id="bar"><i></i></div><p id="lt" style="margin-top:10px">Xarita yuklanmoqda…</p><button id="start">Boshlash</button></div>
+<div id="top"><a class="chip" href="../">← Menyu</a><button class="chip" id="gC">Compass</button><button class="chip" id="gK">Korzinka</button></div>
+<canvas id="map" width="380" height="300"></canvas>
+<div id="street" class="chip"></div>
+<div id="spd"><b>0</b><small>km/soat</small></div>
+<div id="tch"><div class="tb" id="tl">◀</div><div class="tb" id="tr">▶</div><div class="tb" id="tg">▲</div><div class="tb" id="tbk">▼</div></div>
+<div id="credit">Xarita: © OpenStreetMap contributors (ODbL)</div>
+<script src="../lib/three.min.js"></script>
+<script src="gta.js"></script>
+</body>
+</html>
